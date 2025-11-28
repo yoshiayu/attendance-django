@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-4">
+    <!-- ステータスカード -->
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header bg-info text-white">現在の状況</div>
+            <div class="card-body text-center">
+                <h3>{{ today }}</h3>
+                <div class="display-6 my-3">
+                    {% if attendance.clock_in and not attendance.clock_out %}
+                        <span class="badge bg-success">勤務中</span>
+                        {% if attendance.break_start and not attendance.break_end %}
+                            <span class="badge bg-warning">休憩中</span>
+                        {% endif %}
+                        {% if attendance.outing_start and not attendance.outing_end %}
+                            <span class="badge bg-danger">中抜け中</span>
+                        {% endif %}
+                    {% elif attendance.clock_out %}
+                        <span class="badge bg-secondary">退勤済</span>
+                    {% else %}
+                        <span class="badge bg-light text-dark">未出勤</span>
+                    {% endif %}
+                </div>
+                <p>有給残: <strong>{{ profile.paid_leave_hours_remaining }}</strong> 時間</p>
+                <a href="{% url 'request_list' %}" class="btn btn-outline-primary btn-sm">申請・休暇届</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 打刻ボタン群 -->
+    <div class="col-md-8">
+        <div class="card h-100">
+            <div class="card-header">打刻操作</div>
+            <div class="card-body">
+                <div class="d-grid gap-2 d-md-flex justify-content-md-center mb-3">
+                    <form action="{% url 'clock_action' 'clock_in' %}" method="post">{% csrf_token %}
+                        <button class="btn btn-lg btn-primary p-4" {% if attendance.clock_in %}disabled{% endif %}>出勤</button>
+                    </form>
+                    <form action="{% url 'clock_action' 'clock_out' %}" method="post">{% csrf_token %}
+                        <button class="btn btn-lg btn-danger p-4" {% if not attendance.clock_in or attendance.clock_out %}disabled{% endif %}>退勤</button>
+                    </form>
+                </div>
+                <hr>
+                <div class="row text-center">
+                    <div class="col-6">
+                        <h5>休憩</h5>
+                        <form action="{% url 'clock_action' 'break_start' %}" method="post" class="d-inline">{% csrf_token %}
+                            <button class="btn btn-warning mb-2" {% if not attendance.clock_in or attendance.break_start %}disabled{% endif %}>開始</button>
+                        </form>
+                        <form action="{% url 'clock_action' 'break_end' %}" method="post" class="d-inline">{% csrf_token %}
+                            <button class="btn btn-outline-warning mb-2" {% if not attendance.break_start or attendance.break_end %}disabled{% endif %}>終了</button>
+                        </form>
+                    </div>
+                    <div class="col-6">
+                        <h5>中抜け（有給充当）</h5>
+                        <form action="{% url 'clock_action' 'outing_start' %}" method="post" class="d-inline">{% csrf_token %}
+                            <button class="btn btn-dark mb-2" {% if not attendance.clock_in or attendance.outing_start %}disabled{% endif %}>外出</button>
+                        </form>
+                        <form action="{% url 'clock_action' 'outing_end' %}" method="post" class="d-inline">{% csrf_token %}
+                            <button class="btn btn-outline-dark mb-2" {% if not attendance.outing_start or attendance.outing_end %}disabled{% endif %}>戻り</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 履歴テーブル -->
+<div class="card">
+    <div class="card-header">直近の勤怠履歴</div>
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>日付</th>
+                    <th>出勤</th>
+                    <th>退勤</th>
+                    <th>実働</th>
+                    <th>残業</th>
+                    <th>有給充当</th>
+                    <th>中抜け</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in history %}
+                <tr>
+                    <td>{{ item.date }}</td>
+                    <td>{{ item.clock_in|time:"H:i"|default:"-" }}</td>
+                    <td>{{ item.clock_out|time:"H:i"|default:"-" }}</td>
+                    <td>{{ item.work_duration|floatformat:1 }}h</td>
+                    <td class="{% if item.overtime_hours > 0 %}text-danger fw-bold{% endif %}">
+                        {{ item.overtime_hours|floatformat:1 }}h
+                    </td>
+                    <td>{{ item.deducted_paid_leave|floatformat:1 }}h</td>
+                    <td>
+                        {% if item.outing_start %}
+                            {{ item.outing_start|time:"H:i" }}~{{ item.outing_end|time:"H:i" }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

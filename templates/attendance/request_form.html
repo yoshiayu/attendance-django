@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">新規申請作成</div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label>日付</label>
+                        {{ form.date }}
+                    </div>
+                    <div class="mb-3">
+                        <label>申請種別</label>
+                        {{ form.request_type }}
+                    </div>
+                    <div class="mb-3">
+                        <label>理由</label>
+                        {{ form.reason }}
+                    </div>
+                    <div class="mb-3">
+                        <label>証明書添付 (OCR解析)</label>
+                        {{ form.attachment }}
+                        <small class="text-muted">※画像をアップロードすると自動でテキスト解析を試みます。</small>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">申請する</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">申請履歴</div>
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>日付</th>
+                        <th>種別</th>
+                        <th>理由</th>
+                        <th>ステータス</th>
+                        <th>OCR結果</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for req in requests %}
+                    <tr>
+                        <td>{{ req.date }}</td>
+                        <td>{{ req.get_request_type_display }}</td>
+                        <td>{{ req.reason|truncatechars:20 }}</td>
+                        <td>
+                            {% if req.status == 'APPROVED' %}
+                                <span class="badge bg-success">承認</span>
+                            {% elif req.status == 'REJECTED' %}
+                                <span class="badge bg-danger">却下</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">承認待ち</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if req.ocr_text %}
+                                <button type="button" class="btn btn-sm btn-outline-info" 
+                                    data-bs-toggle="popover" title="解析結果" 
+                                    data-bs-content="{{ req.ocr_text }}">表示</button>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5">申請履歴はありません。</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // ライブラリ読み込み後に実行されることが保証されていますが、
+    // 念のためDOM読み込み完了も待ちます。
+    document.addEventListener('DOMContentLoaded', function() {
+        // BootstrapのPopover初期化
+        if (typeof bootstrap !== 'undefined') {
+            var popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'))
+            var popoverList = popoverTriggerList.map(function (popoverTriggerEl) {
+                return new bootstrap.Popover(popoverTriggerEl)
+            })
+        } else {
+            console.error('Bootstrap JS is not loaded.');
+        }
+    });
+</script>
+{% endblock %}
